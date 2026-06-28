@@ -28,9 +28,35 @@ if (process.env.NODE_ENV !== 'test') {
   startCronJobs();
 }
 
+// CORS configuration to allow local development, production, and Vercel preview domains
+const allowedOrigins = [
+  'http://localhost:5173',
+  'https://codementor-frontend.vercel.app'
+];
+if (process.env.CLIENT_URL) {
+  allowedOrigins.push(process.env.CLIENT_URL.trim());
+}
+
+const checkOrigin = (origin, callback) => {
+  // Allow requests with no origin (like mobile apps or curl)
+  if (!origin) return callback(null, true);
+  
+  if (allowedOrigins.includes(origin)) {
+    return callback(null, true);
+  }
+  
+  // Allow Vercel preview subdomains (e.g., https://codementor-frontend-xxxxx-code-wers.vercel.app)
+  const vercelPreviewRegex = /^https:\/\/codementor-frontend-[a-zA-Z0-9-]+\.vercel\.app$/;
+  if (vercelPreviewRegex.test(origin)) {
+    return callback(null, true);
+  }
+  
+  callback(null, false); // Block other origins
+};
+
 // Middleware
 app.use(cors({
-  origin: process.env.CLIENT_URL ? process.env.CLIENT_URL.trim() : 'http://localhost:5173',
+  origin: checkOrigin,
   credentials: true
 }));
 app.use(express.json({ limit: '10mb' })); // Increased limit for code submissions
@@ -77,7 +103,7 @@ const httpServer = createServer(app);
 // Setup Socket.io
 const io = new Server(httpServer, {
   cors: {
-    origin: process.env.CLIENT_URL ? process.env.CLIENT_URL.trim() : 'http://localhost:5173',
+    origin: checkOrigin,
     methods: ['GET', 'POST']
   }
 });
